@@ -7,6 +7,7 @@
 //   2. 旧版 dsh / 无 webServer 服务（headless）→ 回退 ctx.connection.rpc.handle(...)。
 
 import { POCKET_RPC_CHANNEL, POCKET_ENDPOINTS, redactStatus } from '../client/api.js';
+import { createBroadbandStatus } from './broadband.mjs';
 
 /** RPC 请求体上限：8 MB。dsh-pocket 的所有 endpoint 都是小控制 JSON（status / 隧道开关 /
  *  自定义密码等），不存在大载荷；413 直接拒绝避免无界缓冲。 */
@@ -262,6 +263,7 @@ export function killHint(port) {
  * 不可用时回退 ctx.connection.rpc.handle（旧版 dsh 兼容路径）。
  * wire 协议两条路径完全一致：client-request → handler → server-response。 */
 export function installPocketRpc(ctx, { service, log = console, desktop = false, runUpdate = null, restart = null, restartNotice = null, getToken = null, getLanToken = null, refreshLanToken = null, getLanAuthEnabled = null, setLanAuthEnabled = null, getLanEnabled = null, setLanEnabled = null, getMobileRightbarEnabled = null, setMobileRightbarEnabled = null, getLanIpOverride = null, setLanIpOverride = null, getPinCustom = null, setCustomPin = null, getTunnelConfig = null, setTunnelConfig = null, resetPocket = null }) {
+  const broadband = createBroadbandStatus({ service });
   const pocketRpcHandler = async (endpoint, payload = {}, signal) => {
     if (signal?.aborted) return fail('cancelled', 'The request was cancelled.');
 
@@ -290,6 +292,9 @@ export function installPocketRpc(ctx, { service, log = console, desktop = false,
     };
 
     try {
+      if (endpoint === 'broadband/status' || endpoint === 'broadband/refresh') {
+        return ok(await broadband.status({ refresh: endpoint === 'broadband/refresh' }));
+      }
       if (endpoint === POCKET_ENDPOINTS.status) {
         return await statusPayload();
       }
