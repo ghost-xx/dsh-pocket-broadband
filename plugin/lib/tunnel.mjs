@@ -113,8 +113,13 @@ export function cloudflaredEnv(extra = {}) {
  * （403 / 协议 / 网络）的关键信息在**尾部**。所以：参数错误取该行，其它仍取尾部。
  * 最多 500 字符，与历史上限一致。
  */
+// 无账号快速隧道的欢迎横幅单行就 600+ 字符，出现在尾部时会挤掉真正的错误行
+// （实测：429 限流的 "quick tunnel provisioning failed with status 429" 被整条吞掉）。
 export function firstMeaningfulErrorLine(buf) {
-  const lines = String(buf ?? '').trim().split(/\r?\n/);
+  const raw = String(buf ?? '').trim().split(/\r?\n/);
+  // 无账号快速隧道的欢迎横幅单行就 600+ 字符，出现在尾部时会挤掉真正的错误行
+  const lines = raw.filter((l) => !/Thank you for trying Cloudflare Tunnel/.test(l));
+  if (!lines.length) lines.push(...raw); // 输出只有横幅时别丢成空串
   // 命中哪行就返回哪行：cloudflared 先打版本横幅时，参数错误未必是首行
   const usageIdx = lines.findIndex((l) => /^(?:Incorrect Usage|flag provided but not defined|unknown flag|unknown command)/i.test(l.trim()));
   if (usageIdx >= 0) return lines[usageIdx].trim().slice(0, 500);
